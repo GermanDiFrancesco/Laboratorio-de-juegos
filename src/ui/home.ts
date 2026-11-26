@@ -1,9 +1,16 @@
 import { paletteIndexToCss } from '../model/palette';
 import { createEmptyProject, parseResolution, type Project } from '../model/types';
 import type { SpriteCache } from '../render/spriteCache';
-import { createSamplePlatformerProject } from '../samples/plataformas';
+import { SAMPLE_GAMES } from '../samples/catalog';
 import { deleteProject, duplicateProjectInDb, listProjects, saveProject } from '../storage/db';
-import { showConfirmModal, showProjectSettingsModal, showTextModal } from './modals';
+import { GuideView } from './guideView';
+import {
+  showConfirmModal,
+  showGuideModal,
+  showProjectSettingsModal,
+  showSamplesModal,
+  showTextModal,
+} from './modals';
 
 export interface HomeScreenCallbacks {
   onOpenProject: (project: Project) => void;
@@ -39,19 +46,25 @@ export class HomeScreen {
     const actions = document.createElement('div');
     actions.className = 'tool-group';
 
+    const guideBtn = document.createElement('button');
+    guideBtn.type = 'button';
+    guideBtn.className = 'btn-flat';
+    guideBtn.textContent = '📖 Guía';
+    guideBtn.addEventListener('click', () => this.openGuide());
+
     const sampleBtn = document.createElement('button');
     sampleBtn.type = 'button';
     sampleBtn.className = 'btn';
-    sampleBtn.textContent = '⭐ Cargar ejemplo';
-    sampleBtn.addEventListener('click', () => void this.createSample());
+    sampleBtn.textContent = '⭐ Ejemplos';
+    sampleBtn.addEventListener('click', () => void this.pickSample());
 
     const newBtn = document.createElement('button');
     newBtn.type = 'button';
-    newBtn.className = 'btn primary big-cta';
+    newBtn.className = 'btn primary';
     newBtn.textContent = '+ Nuevo juego';
     newBtn.addEventListener('click', () => void this.createNew());
 
-    actions.append(sampleBtn, newBtn);
+    actions.append(guideBtn, sampleBtn, newBtn);
     header.appendChild(actions);
 
     this.gridEl = document.createElement('div');
@@ -61,17 +74,48 @@ export class HomeScreen {
   }
 
   async refresh(): Promise<void> {
-    let projects = await listProjects();
-    if (projects.length === 0) {
-      const sample = createSamplePlatformerProject();
-      await saveProject(sample);
-      projects = [sample];
-    }
+    const projects = await listProjects();
     this.renderList(projects);
   }
 
   private renderList(projects: Project[]): void {
     this.gridEl.innerHTML = '';
+
+    if (projects.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'home-empty';
+      empty.innerHTML = `
+        <div class="home-empty-ico">🕹️</div>
+        <h2>Todavía no hay juegos guardados</h2>
+        <p class="muted-label">Arrancá un proyecto en blanco o cargá uno de los ejemplos (plataformas, calabozo, laberinto o disparos) para ver cómo está hecho.</p>
+      `;
+      const row = document.createElement('div');
+      row.className = 'tool-group';
+
+      const newBtn = document.createElement('button');
+      newBtn.type = 'button';
+      newBtn.className = 'btn primary';
+      newBtn.textContent = '+ Nuevo juego';
+      newBtn.addEventListener('click', () => void this.createNew());
+
+      const smpBtn = document.createElement('button');
+      smpBtn.type = 'button';
+      smpBtn.className = 'btn';
+      smpBtn.textContent = '⭐ Cargar un ejemplo';
+      smpBtn.addEventListener('click', () => void this.pickSample());
+
+      const gdBtn = document.createElement('button');
+      gdBtn.type = 'button';
+      gdBtn.className = 'btn-flat';
+      gdBtn.textContent = '📖 Leer guía';
+      gdBtn.addEventListener('click', () => this.openGuide());
+
+      row.append(newBtn, smpBtn, gdBtn);
+      empty.appendChild(row);
+      this.gridEl.appendChild(empty);
+      return;
+    }
+
     for (const proj of projects) {
       const card = document.createElement('div');
       card.className = 'project-card';
@@ -183,9 +227,16 @@ export class HomeScreen {
     this.callbacks.onOpenProject(proj);
   }
 
-  private async createSample(): Promise<void> {
-    const sample = createSamplePlatformerProject();
+  private async pickSample(): Promise<void> {
+    const chosen = await showSamplesModal(SAMPLE_GAMES);
+    if (!chosen) return;
+    const sample = chosen.create();
     await saveProject(sample);
     this.callbacks.onOpenProject(sample);
+  }
+
+  private openGuide(): void {
+    const gv = new GuideView();
+    showGuideModal(gv.root);
   }
 }

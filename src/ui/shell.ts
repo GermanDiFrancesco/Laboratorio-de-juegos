@@ -17,8 +17,9 @@ import { PixelEditor } from './pixelEditor';
 import { PlayerOverlay } from './playerOverlay';
 import { SceneEditor } from './sceneEditor';
 import { SoundEditor } from './soundEditor';
+import { GuideView } from './guideView';
 
-type TabId = 'scene' | 'code' | 'draw' | 'sound';
+type TabId = 'scene' | 'code' | 'draw' | 'sound' | 'guide';
 
 export interface EditorShellCallbacks {
   onBackHome: () => void;
@@ -38,7 +39,7 @@ export class EditorShell {
   private readonly callbacks: EditorShellCallbacks;
 
   private readonly titleEl: HTMLElement;
-  private readonly savedBadgeEl: HTMLElement;
+  private readonly saveDotEl: HTMLElement;
   private readonly sidebarEl: HTMLElement;
   private readonly objectListEl: HTMLElement;
   private readonly objectPropsEl: HTMLElement;
@@ -48,7 +49,9 @@ export class EditorShell {
   private readonly sceneEditor: SceneEditor;
   private readonly pixelEditor: PixelEditor;
   private readonly soundEditor: SoundEditor;
+  private readonly guideView: GuideView;
   private readonly blocksCtrl: BlocksWorkspaceController;
+  private readonly codeObjEl: HTMLElement;
   private readonly codeErrorBar: HTMLElement;
   private readonly codeErrorText: HTMLElement;
   private readonly varMonitorPanel: HTMLElement;
@@ -57,42 +60,46 @@ export class EditorShell {
     this.spriteCache = spriteCache;
     this.callbacks = callbacks;
     this.saver = new DebouncedSaver(750, () => {
-      this.savedBadgeEl.textContent = '✓ Guardado';
+      this.saveDotEl.classList.remove('saving');
+      this.saveDotEl.title = 'Guardado';
     });
 
     this.root = document.createElement('div');
     this.root.className = 'editor-shell';
 
-    // Barra superior
+    // Barra superior minimalista (1 fila)
     const topBar = document.createElement('header');
     topBar.className = 'editor-topbar';
 
     const leftNav = document.createElement('div');
-    leftNav.className = 'tool-group';
+    leftNav.className = 'topbar-left';
     const backBtn = document.createElement('button');
     backBtn.type = 'button';
-    backBtn.className = 'btn';
-    backBtn.textContent = '← Proyectos';
+    backBtn.className = 'icon-ghost-btn';
+    backBtn.textContent = '←';
+    backBtn.title = 'Volver a Proyectos';
+    backBtn.setAttribute('aria-label', 'Volver a Proyectos');
     backBtn.addEventListener('click', () => void this.exitToHome());
 
     this.titleEl = document.createElement('span');
     this.titleEl.className = 'project-title';
-    this.savedBadgeEl = document.createElement('span');
-    this.savedBadgeEl.className = 'saved-badge';
-    this.savedBadgeEl.textContent = '✓ Guardado';
-    leftNav.append(backBtn, this.titleEl, this.savedBadgeEl);
+    this.saveDotEl = document.createElement('span');
+    this.saveDotEl.className = 'save-dot';
+    this.saveDotEl.title = 'Guardado';
+    leftNav.append(backBtn, this.titleEl, this.saveDotEl);
 
     const tabsNav = document.createElement('nav');
-    tabsNav.className = 'tabs-nav';
+    tabsNav.className = 'tabs-segmented';
     for (const t of [
       { id: 'scene' as TabId, label: '🗺️ Escena' },
       { id: 'code' as TabId, label: '🧩 Código' },
       { id: 'draw' as TabId, label: '🎨 Dibujo' },
       { id: 'sound' as TabId, label: '🔊 Sonidos' },
+      { id: 'guide' as TabId, label: '📖 Guía' },
     ]) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tab-btn';
+      b.className = 'seg-tab';
       b.textContent = t.label;
       b.addEventListener('click', () => this.switchTab(t.id));
       this.tabBtns.set(t.id, b);
@@ -100,11 +107,13 @@ export class EditorShell {
     }
 
     const rightNav = document.createElement('div');
-    rightNav.className = 'tool-group';
+    rightNav.className = 'topbar-right';
     const settingsBtn = document.createElement('button');
     settingsBtn.type = 'button';
-    settingsBtn.className = 'btn';
-    settingsBtn.textContent = '⚙ Ajustes';
+    settingsBtn.className = 'icon-ghost-btn';
+    settingsBtn.textContent = '⚙';
+    settingsBtn.title = 'Ajustes del juego';
+    settingsBtn.setAttribute('aria-label', 'Ajustes del juego');
     settingsBtn.addEventListener('click', () => void this.openSettings());
 
     const playBtn = document.createElement('button');
@@ -170,30 +179,29 @@ export class EditorShell {
     codePanel.className = 'code-panel';
 
     const codeBar = document.createElement('div');
-    codeBar.className = 'code-toolbar';
-    const codeTitle = document.createElement('span');
-    codeTitle.className = 'muted-label';
-    codeTitle.textContent = 'Programá lo que hace el objeto elegido';
+    codeBar.className = 'sub-toolbar code-toolbar';
+    this.codeObjEl = document.createElement('span');
+    this.codeObjEl.className = 'code-obj-pill';
 
     const codeActions = document.createElement('div');
     codeActions.className = 'tool-group';
     const pseudoBtn = document.createElement('button');
     pseudoBtn.type = 'button';
-    pseudoBtn.className = 'btn';
+    pseudoBtn.className = 'btn-flat';
     pseudoBtn.textContent = '📄 Ver como texto';
     pseudoBtn.addEventListener('click', () => this.showPseudocode());
 
     const monitorsToggleBtn = document.createElement('button');
     monitorsToggleBtn.type = 'button';
-    monitorsToggleBtn.className = 'btn';
-    monitorsToggleBtn.textContent = '📊 Variables en pantalla';
+    monitorsToggleBtn.className = 'btn-flat';
+    monitorsToggleBtn.textContent = '📊 Variables';
     monitorsToggleBtn.addEventListener('click', () => {
       this.varMonitorPanel.classList.toggle('hidden');
       this.renderVarMonitors();
     });
 
     codeActions.append(monitorsToggleBtn, pseudoBtn);
-    codeBar.append(codeTitle, codeActions);
+    codeBar.append(this.codeObjEl, codeActions);
 
     this.varMonitorPanel = document.createElement('div');
     this.varMonitorPanel.className = 'var-monitors-drawer hidden';
@@ -233,10 +241,13 @@ export class EditorShell {
       askName: (t, init) => showTextModal(t, 'Nombre', init),
     });
 
+    this.guideView = new GuideView();
+
     this.tabPanels.set('scene', this.sceneEditor.root);
     this.tabPanels.set('code', codePanel);
     this.tabPanels.set('draw', this.pixelEditor.root);
     this.tabPanels.set('sound', this.soundEditor.root);
+    this.tabPanels.set('guide', this.guideView.root);
 
     for (const panel of this.tabPanels.values()) {
       mainStage.appendChild(panel);
@@ -251,10 +262,12 @@ export class EditorShell {
     this.project = project;
     this.selectedTypeId = project.objectTypes[0]?.id ?? null;
     this.titleEl.textContent = project.name;
-    this.savedBadgeEl.textContent = '✓ Guardado';
+    this.saveDotEl.classList.remove('saving');
+    this.saveDotEl.title = 'Guardado';
     this.codeErrorBar.classList.add('hidden');
 
     const obj = this.getSelectedObject();
+    this.codeObjEl.textContent = obj ? `Bloques de: ${obj.name}` : '';
     this.sceneEditor.setProject(project, this.selectedTypeId);
     this.pixelEditor.setObject(obj);
     this.soundEditor.setProject(project);
@@ -272,7 +285,8 @@ export class EditorShell {
 
   private markDirty(): void {
     if (!this.project) return;
-    this.savedBadgeEl.textContent = 'Guardando...';
+    this.saveDotEl.classList.add('saving');
+    this.saveDotEl.title = 'Guardando...';
     this.saver.schedule(this.project);
   }
 
@@ -287,7 +301,7 @@ export class EditorShell {
     for (const [id, panel] of this.tabPanels) {
       panel.classList.toggle('hidden', id !== tab);
     }
-    this.sidebarEl.classList.toggle('hidden', tab === 'sound');
+    this.sidebarEl.classList.toggle('hidden', tab === 'sound' || tab === 'guide');
 
     if (tab === 'code') {
       this.blocksCtrl.refreshToolbox();
@@ -302,6 +316,7 @@ export class EditorShell {
     this.blocksCtrl.saveNow();
     this.selectedTypeId = typeId;
     const obj = this.getSelectedObject();
+    this.codeObjEl.textContent = obj ? `Bloques de: ${obj.name}` : '';
     this.sceneEditor.setSelectedType(typeId);
     this.pixelEditor.setObject(obj);
     if (this.project) {
@@ -356,6 +371,7 @@ export class EditorShell {
       const next = await showTextModal('Renombrar objeto', 'Nombre', obj.name);
       if (!next) return;
       obj.name = next;
+      this.codeObjEl.textContent = `Bloques de: ${obj.name}`;
       this.markDirty();
       this.renderObjectList();
       this.renderObjectProps();

@@ -1,5 +1,6 @@
 import { ENDESGA_32, type SpriteSize } from '../model/palette';
 import type { ControlsPreset, Resolution } from '../model/types';
+import type { SampleEntry } from '../samples/catalog';
 
 function createOverlay(title: string): {
   backdrop: HTMLElement;
@@ -471,3 +472,73 @@ export function showBackgroundImportModal(
     void refresh();
   });
 }
+
+export function showSamplesModal(samples: readonly SampleEntry[]): Promise<SampleEntry | null> {
+  return new Promise((resolve) => {
+    const m = createOverlay('⭐ Juegos de ejemplo');
+    m.card.classList.add('wide');
+
+    const intro = document.createElement('p');
+    intro.className = 'muted-label';
+    intro.textContent =
+      'Elegí un juego listo para jugar, explorar sus bloques y cambiar lo que quieras:';
+
+    const grid = document.createElement('div');
+    grid.className = 'samples-grid';
+
+    for (const s of samples) {
+      const card = document.createElement('div');
+      card.className = 'sample-card';
+
+      const tag = document.createElement('span');
+      tag.className = 'sample-tag';
+      tag.textContent = s.tag;
+
+      const title = document.createElement('h3');
+      title.textContent = s.name;
+
+      const desc = document.createElement('p');
+      desc.className = 'muted-label';
+      desc.textContent = s.description;
+
+      const loadBtn = document.createElement('button');
+      loadBtn.type = 'button';
+      loadBtn.className = 'btn primary';
+      loadBtn.textContent = 'Cargar ejemplo';
+      loadBtn.addEventListener('click', () => {
+        m.close();
+        resolve(s);
+      });
+
+      card.append(tag, title, desc, loadBtn);
+      grid.appendChild(card);
+    }
+
+    m.body.append(intro, grid);
+
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn';
+    cancel.textContent = 'Cerrar';
+    cancel.addEventListener('click', () => {
+      m.close();
+      resolve(null);
+    });
+    m.footer.appendChild(cancel);
+  });
+}
+
+export function showGuideModal(guideNode: HTMLElement): void {
+  const m = createOverlay('📖 Guía de Laboratorio de Juegos');
+  m.card.classList.add('guide-modal');
+  m.body.classList.add('guide-modal-body');
+  m.body.appendChild(guideNode);
+
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.className = 'btn primary';
+  ok.textContent = 'Cerrar';
+  ok.addEventListener('click', () => m.close());
+  m.footer.appendChild(ok);
+}
+

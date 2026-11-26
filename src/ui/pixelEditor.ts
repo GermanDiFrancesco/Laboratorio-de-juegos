@@ -51,12 +51,12 @@ export class PixelEditor {
     this.root = document.createElement('div');
     this.root.className = 'pixel-editor';
 
-    // Barra de herramientas superior/lateral
+    // Barra de herramientas compacta
     const toolbar = document.createElement('div');
-    toolbar.className = 'pixel-toolbar';
+    toolbar.className = 'sub-toolbar pixel-toolbar';
 
     const toolsGroup = document.createElement('div');
-    toolsGroup.className = 'tool-group';
+    toolsGroup.className = 'seg-group';
     const tools: Array<{ id: PixelTool; label: string; icon: string }> = [
       { id: 'pencil', label: 'Lápiz', icon: '✏️' },
       { id: 'eraser', label: 'Borrar', icon: '🧽' },
@@ -66,7 +66,7 @@ export class PixelEditor {
     for (const t of tools) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'btn tool-btn';
+      btn.className = 'seg-btn tool-btn';
       btn.innerHTML = `<span class="ico">${t.icon}</span><span>${t.label}</span>`;
       btn.addEventListener('click', () => this.setTool(t.id));
       this.toolButtons.set(t.id, btn);
@@ -75,46 +75,43 @@ export class PixelEditor {
 
     this.mirrorBtn = document.createElement('button');
     this.mirrorBtn.type = 'button';
-    this.mirrorBtn.className = 'btn tool-btn';
+    this.mirrorBtn.className = 'btn-flat tool-btn';
     this.mirrorBtn.innerHTML = `<span class="ico">🪞</span><span>Espejo</span>`;
     this.mirrorBtn.addEventListener('click', () => {
       this.mirrorX = !this.mirrorX;
       this.mirrorBtn.classList.toggle('active', this.mirrorX);
     });
-    toolsGroup.appendChild(this.mirrorBtn);
 
     const historyGroup = document.createElement('div');
     historyGroup.className = 'tool-group';
     this.undoBtn = document.createElement('button');
     this.undoBtn.type = 'button';
-    this.undoBtn.className = 'btn tool-btn';
-    this.undoBtn.textContent = '↩ Deshacer';
+    this.undoBtn.className = 'btn-flat tool-btn';
+    this.undoBtn.textContent = '↩';
+    this.undoBtn.title = 'Deshacer';
     this.undoBtn.addEventListener('click', () => this.undo());
 
     this.redoBtn = document.createElement('button');
     this.redoBtn.type = 'button';
-    this.redoBtn.className = 'btn tool-btn';
-    this.redoBtn.textContent = '↪ Rehacer';
+    this.redoBtn.className = 'btn-flat tool-btn';
+    this.redoBtn.textContent = '↪';
+    this.redoBtn.title = 'Rehacer';
     this.redoBtn.addEventListener('click', () => this.redo());
 
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.className = 'btn tool-btn danger';
+    clearBtn.className = 'btn-flat danger-text';
     clearBtn.textContent = '🗑 Limpiar';
     clearBtn.addEventListener('click', () => this.clearAll());
 
     historyGroup.append(this.undoBtn, this.redoBtn, clearBtn);
 
     const sizeGroup = document.createElement('div');
-    sizeGroup.className = 'tool-group';
-    const sizeLabel = document.createElement('span');
-    sizeLabel.className = 'muted-label';
-    sizeLabel.textContent = 'Tamaño:';
-    sizeGroup.appendChild(sizeLabel);
+    sizeGroup.className = 'seg-group';
     for (const s of [16, 32, 64] as const) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'btn size-btn';
+      btn.className = 'seg-btn size-btn';
       btn.textContent = `${s}×${s}`;
       btn.addEventListener('click', () => void this.changeSize(s));
       this.sizeButtons.set(s, btn);
@@ -128,7 +125,14 @@ export class PixelEditor {
     this.previewCanvas.className = 'pixel-preview-canvas';
     previewWrap.appendChild(this.previewCanvas);
 
-    toolbar.append(toolsGroup, historyGroup, sizeGroup, previewWrap);
+    const sep1 = document.createElement('span');
+    sep1.className = 'toolbar-sep';
+    const sep2 = document.createElement('span');
+    sep2.className = 'toolbar-sep';
+    const sep3 = document.createElement('span');
+    sep3.className = 'toolbar-sep';
+
+    toolbar.append(toolsGroup, this.mirrorBtn, sep1, historyGroup, sep2, sizeGroup, sep3, previewWrap);
 
     // Área central de lienzo
     const canvasWrap = document.createElement('div');

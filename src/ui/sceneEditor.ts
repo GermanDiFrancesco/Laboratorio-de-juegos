@@ -39,6 +39,7 @@ export class SceneEditor {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly inspectorEl: HTMLElement;
   private readonly fileInput: HTMLInputElement;
+  private readonly clearImgBgBtn: HTMLButtonElement;
   private readonly spriteCache: SpriteCache;
   private readonly callbacks: SceneEditorCallbacks;
   private readonly resizeObserver: ResizeObserver;
@@ -51,7 +52,7 @@ export class SceneEditor {
 
     // Barra superior de la escena
     const bar = document.createElement('div');
-    bar.className = 'scene-toolbar';
+    bar.className = 'sub-toolbar scene-toolbar';
 
     const sceneGroup = document.createElement('div');
     sceneGroup.className = 'tool-group';
@@ -66,33 +67,33 @@ export class SceneEditor {
 
     const addSceneBtn = document.createElement('button');
     addSceneBtn.type = 'button';
-    addSceneBtn.className = 'btn';
+    addSceneBtn.className = 'btn-flat';
     addSceneBtn.textContent = '+ Escena';
     addSceneBtn.addEventListener('click', () => void this.addScene());
 
     const renSceneBtn = document.createElement('button');
     renSceneBtn.type = 'button';
-    renSceneBtn.className = 'btn';
+    renSceneBtn.className = 'btn-flat';
     renSceneBtn.textContent = '✏️';
     renSceneBtn.title = 'Renombrar escena';
     renSceneBtn.addEventListener('click', () => void this.renameScene());
 
     const delSceneBtn = document.createElement('button');
     delSceneBtn.type = 'button';
-    delSceneBtn.className = 'btn danger';
+    delSceneBtn.className = 'btn-flat danger-text';
     delSceneBtn.textContent = '🗑';
     delSceneBtn.title = 'Borrar escena';
     delSceneBtn.addEventListener('click', () => void this.deleteScene());
 
     this.startBadge = document.createElement('button');
     this.startBadge.type = 'button';
-    this.startBadge.className = 'btn';
+    this.startBadge.className = 'btn-flat';
     this.startBadge.addEventListener('click', () => this.setAsStartScene());
 
     sceneGroup.append(this.sceneSelect, addSceneBtn, renSceneBtn, delSceneBtn, this.startBadge);
 
     const modeGroup = document.createElement('div');
-    modeGroup.className = 'tool-group';
+    modeGroup.className = 'seg-group';
     for (const m of [
       { id: 'place' as SceneMode, label: '➕ Colocar' },
       { id: 'move' as SceneMode, label: '✋ Mover' },
@@ -100,7 +101,7 @@ export class SceneEditor {
     ]) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn';
+      b.className = 'seg-btn';
       b.textContent = m.label;
       b.addEventListener('click', () => this.setMode(m.id));
       this.modeBtns.set(m.id, b);
@@ -108,15 +109,11 @@ export class SceneEditor {
     }
 
     const snapGroup = document.createElement('div');
-    snapGroup.className = 'tool-group';
-    const snapLbl = document.createElement('span');
-    snapLbl.className = 'muted-label';
-    snapLbl.textContent = 'Imán:';
-    snapGroup.appendChild(snapLbl);
+    snapGroup.className = 'seg-group';
     for (const g of [0, 8, 16]) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn';
+      b.className = 'seg-btn';
       b.textContent = g === 0 ? 'Libre' : `${g}px`;
       b.addEventListener('click', () => {
         this.snapGrid = g;
@@ -131,21 +128,22 @@ export class SceneEditor {
     bgGroup.className = 'tool-group';
     const colorBgBtn = document.createElement('button');
     colorBgBtn.type = 'button';
-    colorBgBtn.className = 'btn';
-    colorBgBtn.textContent = '🎨 Color fondo';
+    colorBgBtn.className = 'btn-flat';
+    colorBgBtn.textContent = '🎨 Color';
     colorBgBtn.addEventListener('click', () => void this.pickBgColor());
 
     const imgBgBtn = document.createElement('button');
     imgBgBtn.type = 'button';
-    imgBgBtn.className = 'btn';
-    imgBgBtn.textContent = '🖼️ Importar fondo';
+    imgBgBtn.className = 'btn-flat';
+    imgBgBtn.textContent = '🖼️ Fondo';
     imgBgBtn.addEventListener('click', () => this.fileInput.click());
 
     const clearImgBgBtn = document.createElement('button');
     clearImgBgBtn.type = 'button';
-    clearImgBgBtn.className = 'btn';
+    clearImgBgBtn.className = 'btn-flat danger-text hidden';
     clearImgBgBtn.textContent = 'Quitar imagen';
     clearImgBgBtn.addEventListener('click', () => this.clearBgImage());
+    this.clearImgBgBtn = clearImgBgBtn;
 
     this.fileInput = document.createElement('input');
     this.fileInput.type = 'file';
@@ -154,7 +152,14 @@ export class SceneEditor {
     this.fileInput.addEventListener('change', () => void this.handleBgFile());
 
     bgGroup.append(colorBgBtn, imgBgBtn, clearImgBgBtn, this.fileInput);
-    bar.append(sceneGroup, modeGroup, snapGroup, bgGroup);
+
+    const sep1 = document.createElement('span');
+    sep1.className = 'toolbar-sep';
+    const sep2 = document.createElement('span');
+    sep2.className = 'toolbar-sep';
+    const sep3 = document.createElement('span');
+    sep3.className = 'toolbar-sep';
+    bar.append(sceneGroup, sep1, modeGroup, sep2, snapGroup, sep3, bgGroup);
 
     // Stage + inspector
     const stageArea = document.createElement('div');
@@ -326,6 +331,7 @@ export class SceneEditor {
     s.background = { blobKey: key, usePalette: res.usePalette };
     const img = await bytesToImageElement(res.pngBytes);
     this.bgImageCache.set(key, img);
+    this.clearImgBgBtn.classList.remove('hidden');
     this.callbacks.onChange();
     this.redraw();
   }
@@ -334,6 +340,7 @@ export class SceneEditor {
     const s = this.getScene();
     if (!s || !s.background) return;
     s.background = null;
+    this.clearImgBgBtn.classList.add('hidden');
     this.callbacks.onChange();
     this.redraw();
   }
@@ -498,6 +505,9 @@ export class SceneEditor {
     const isStart = this.project.startSceneId === this.currentSceneId;
     this.startBadge.textContent = isStart ? '⭐ Escena inicial' : '☆ Hacer inicial';
     this.startBadge.classList.toggle('active', isStart);
+
+    const curScene = this.getScene();
+    this.clearImgBgBtn.classList.toggle('hidden', !curScene?.background);
 
     const wrap = this.canvas.parentElement;
     if (wrap) this.fitCanvas(wrap);

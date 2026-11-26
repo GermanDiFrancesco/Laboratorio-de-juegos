@@ -5,7 +5,9 @@ import { registerBlocks, setBlockContext } from '../src/blocks/definitions';
 import { compileObjectType, compileProject } from '../src/compiler/compile';
 import { generatePseudocode } from '../src/compiler/pseudocode';
 import { createEmptyProject, uid } from '../src/model/types';
-import { createSamplePlatformerProject } from '../src/samples/plataformas';
+import { SAMPLE_GAMES } from '../src/samples/catalog';
+import { createSampleArenaProject } from '../src/samples/arena';
+import { createSampleTopDownProject } from '../src/samples/topdown';
 import type { ScriptErrorInfo } from '../src/runtime/errors';
 import { GameEngine } from '../src/runtime/engine';
 
@@ -277,22 +279,74 @@ describe('compiler & pseudocode', () => {
     expect(errors[1].message).toContain('infinita');
   });
 
-  it('realiza roundtrip en Blockly.Workspace headless con el proyecto de ejemplo', () => {
+  it('realiza roundtrip en Blockly.Workspace headless con todos los proyectos de ejemplo', () => {
     registerBlocks();
-    const sample = createSamplePlatformerProject();
     const ws = new Blockly.Workspace();
 
-    for (const obj of sample.objectTypes) {
-      setBlockContext(sample, obj);
-      ws.clear();
-      if (obj.blocks) {
-        Blockly.serialization.workspaces.load(obj.blocks as { [k: string]: unknown }, ws);
-        const saved = Blockly.serialization.workspaces.save(ws);
-        expect(saved).toBeTruthy();
+    for (const entry of SAMPLE_GAMES) {
+      const sample = entry.create();
+      for (const obj of sample.objectTypes) {
+        setBlockContext(sample, obj);
+        ws.clear();
+        if (obj.blocks) {
+          Blockly.serialization.workspaces.load(obj.blocks as { [k: string]: unknown }, ws);
+          const saved = Blockly.serialization.workspaces.save(ws);
+          expect(saved).toBeTruthy();
+        }
+        const compiled = compileObjectType(sample, obj);
+        expect(compiled).toBeTruthy();
       }
-      const compiled = compileObjectType(sample, obj);
-      expect(compiled).toBeTruthy();
     }
     ws.dispose();
+  });
+
+  it('Calabozo Top-Down: agarrar la llave permite abrir la puerta al acercarse', () => {
+    const proj = createSampleTopDownProject();
+    const compiled = compileProject(proj);
+    const engine = new GameEngine(proj, compiled);
+    engine.start();
+
+    const heroType = proj.objectTypes.find((t) => t.name === 'Héroe')!;
+    const keyType = proj.objectTypes.find((t) => t.name === 'Llave')!;
+    const doorType = proj.objectTypes.find((t) => t.name === 'Puerta')!;
+    const keyVar = proj.globals.find((v) => v.name === 'Llave')!;
+
+    const hero = engine.instances.find((i) => i.typeId === heroType.id)!;
+    const keyInst = engine.instances.find((i) => i.typeId === keyType.id)!;
+    const doorInst = engine.instances.find((i) => i.typeId === doorType.id)!;
+
+    // 1. Mover Héroe sobre la Llave (1er step detecta colisión, 2do ejecuta el script)
+    hero.x = keyInst.x;
+    hero.y = keyInst.y;
+    engine.stepFixed();
+    engine.stepFixed();
+    expect(engine.rt.g[keyVar.id]).toBe(1);
+    expect(keyInst.destroyed).toBe(true);
+
+    // 2. Acercar Héroe al lado de la Puerta (< 22 px)
+    hero.x = doorInst.x - 16;
+    hero.y = doorInst.y;
+    engine.stepFixed();
+    expect(doorInst.destroyed).toBe(true);
+  });
+
+  it('Arena de disparos: presionar Botón A crea un Disparo con velocidad', () => {
+    const proj = createSampleArenaProject();
+    const compiled = compileProject(proj);
+    const engine = new GameEngine(proj, compiled);
+    engine.start();
+
+    const bulletType = proj.objectTypes.find((t) => t.name === 'Disparo')!;
+    expect(engine.instances.filter((i) => i.typeId === bulletType.id)).toHaveLength(0);
+
+    engine.setButtonState('a', true);
+    engine.stepFixed();
+    engine.setButtonState('a', false);
+
+    const bullets = engine.instances.filter((i) => i.typeId === bulletType.id);
+    expect(bullets).toHaveLength(1);
+
+    engine.stepFixed(); // ejecuta el evento 'al iniciar' del Disparo recién creado
+    expect(bullets[0].vx).toBe(220);
   });
 });
