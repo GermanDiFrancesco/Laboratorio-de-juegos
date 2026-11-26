@@ -1,5 +1,13 @@
+import {
+  canShareFileOnWeb,
+  downloadHtmlFile,
+  isNativePlatform,
+  openHtmlPreviewTab,
+  shareHtmlFile,
+} from '../export/deliverFile';
+import { exportProjectToHtml, type ExportedHtmlResult } from '../export/exportHtml';
 import { ENDESGA_32, type SpriteSize } from '../model/palette';
-import type { ControlsPreset, Resolution } from '../model/types';
+import type { ControlsPreset, Project, Resolution } from '../model/types';
 import type { SampleEntry } from '../samples/catalog';
 
 function createOverlay(title: string): {
@@ -541,4 +549,153 @@ export function showGuideModal(guideNode: HTMLElement): void {
   ok.addEventListener('click', () => m.close());
   m.footer.appendChild(ok);
 }
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function showExportModal(project: Project): void {
+  const m = createOverlay('📤 Exportar juego (.html)');
+
+  const summary = document.createElement('div');
+  summary.className = 'export-summary';
+  const titleEl = document.createElement('div');
+  titleEl.className = 'export-summary-title';
+  titleEl.textContent = project.name;
+  const metaEl = document.createElement('div');
+  metaEl.className = 'export-summary-meta';
+  metaEl.textContent = `${project.resolution} · ${project.scenes.length} escena(s) · ${project.objectTypes.length} objeto(s)`;
+  const fileInfoEl = document.createElement('div');
+  fileInfoEl.className = 'export-summary-meta';
+  fileInfoEl.textContent = 'Generando archivo jugable...';
+  summary.append(titleEl, metaEl, fileInfoEl);
+
+  const hint = document.createElement('p');
+  hint.className = 'export-hint';
+  hint.textContent =
+    'Se genera un único archivo .html autónomo. Mandalo por WhatsApp, mail o Drive: quien lo reciba solo tiene que abrirlo en Chrome, Safari o cualquier navegador (PC o celular) para jugar, sin instalar nada ni necesitar internet.';
+
+  const actions = document.createElement('div');
+  actions.className = 'export-actions';
+
+  const statusEl = document.createElement('div');
+  statusEl.className = 'export-status';
+
+  m.body.append(summary, hint, actions, statusEl);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn';
+  closeBtn.textContent = 'Cerrar';
+  closeBtn.addEventListener('click', () => m.close());
+  m.footer.appendChild(closeBtn);
+
+  const setStatus = (msg: string, kind: 'info' | 'ok' | 'error' = 'info') => {
+    statusEl.textContent = msg;
+    statusEl.className = 'export-status' + (kind === 'ok' ? ' ok' : kind === 'error' ? ' error' : '');
+  };
+
+  let built: ExportedHtmlResult | null = null;
+  const native = isNativePlatform();
+
+  const populateActions = (res: ExportedHtmlResult) => {
+    actions.innerHTML = '';
+
+    if (native) {
+      const shareBtn = document.createElement('button');
+      shareBtn.type = 'button';
+      shareBtn.className = 'btn primary';
+      shareBtn.textContent = '📤 Compartir juego (.html)';
+      shareBtn.addEventListener('click', async () => {
+        shareBtn.disabled = true;
+        setStatus('Abriendo opciones para compartir...');
+        try {
+          const outcome = await shareHtmlFile(res.filename, res.html, project.name);
+          if (outcome === 'shared') {
+            setStatus('✅ ¡Listo! Juego compartido.', 'ok');
+          } else if (outcome === 'cancelled') {
+            setStatus('Compartir cancelado.');
+          } else {
+            setStatus(`✅ Archivo guardado: ${res.filename}`, 'ok');
+          }
+        } catch (err) {
+          setStatus(
+            `No se pudo compartir el archivo: ${err instanceof Error ? err.message : String(err)}`,
+            'error',
+          );
+        } finally {
+          shareBtn.disabled = false;
+        }
+      });
+      actions.appendChild(shareBtn);
+      return;
+    }
+
+    const downloadBtn = document.createElement('button');
+    downloadBtn.type = 'button';
+    downloadBtn.className = 'btn primary';
+    downloadBtn.textContent = '⬇️ Descargar (.html)';
+    downloadBtn.addEventListener('click', () => {
+      downloadHtmlFile(res.filename, res.html);
+      setStatus(`✅ Descargado: ${res.filename}`, 'ok');
+    });
+
+    const previewBtn = document.createElement('button');
+    previewBtn.type = 'button';
+    previewBtn.className = 'btn';
+    previewBtn.textContent = '👁️ Probar en pestaña nueva';
+    previewBtn.addEventListener('click', () => {
+      const opened = openHtmlPreviewTab(res.html);
+      if (opened) {
+        setStatus('🎮 Juego abierto en una pestaña nueva.', 'ok');
+      } else {
+        setStatus('El navegador bloqueó la pestaña emergente. Podés descargarlo y abrirlo.', 'error');
+      }
+    });
+
+    actions.append(downloadBtn, previewBtn);
+
+    if (canShareFileOnWeb(res.filename)) {
+      const webShareBtn = document.createElement('button');
+      webShareBtn.type = 'button';
+      webShareBtn.className = 'btn';
+      webShareBtn.textContent = '📤 Compartir';
+      webShareBtn.addEventListener('click', async () => {
+        try {
+          const outcome = await shareHtmlFile(res.filename, res.html, project.name);
+          if (outcome === 'shared') {
+            setStatus('✅ ¡Listo! Juego compartido.', 'ok');
+          } else if (outcome === 'cancelled') {
+            setStatus('Compartir cancelado.');
+          }
+        } catch (err) {
+          setStatus(
+            `No se pudo compartir: ${err instanceof Error ? err.message : String(err)}`,
+            'error',
+          );
+        }
+      });
+      actions.appendChild(webShareBtn);
+    }
+  };
+
+  void exportProjectToHtml(project)
+    .then((res) => {
+      built = res;
+      fileInfoEl.textContent = `Archivo: ${res.filename} · ${formatFileSize(res.sizeBytes)}`;
+      populateActions(res);
+    })
+    .catch((err) => {
+      if (!built) {
+        fileInfoEl.textContent = 'Error al generar el archivo.';
+        setStatus(
+          `No se pudo exportar el juego: ${err instanceof Error ? err.message : String(err)}`,
+          'error',
+        );
+      }
+    });
+}
+
 

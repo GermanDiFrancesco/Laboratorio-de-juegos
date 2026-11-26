@@ -1,5 +1,6 @@
 node_modules/
 dist/
+src/export/generated/
 keystore/
 android/local.properties
 android/.gradle/

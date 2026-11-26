@@ -1302,3 +1302,52 @@ body,
 .gblk-variables { background: #f97316; }
 .gblk-lists { background: #ef4444; }
 .gblk-functions { background: #f43f5e; }
+
+/* ============ EXPORT MODAL ============ */
+.export-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.export-summary-title {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.export-summary-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.export-hint {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #dbe4f0;
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.export-status {
+  min-height: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.export-status.ok {
+  color: #86efac;
+}
+
+.export-status.error {
+  color: #fca5a5;
+}

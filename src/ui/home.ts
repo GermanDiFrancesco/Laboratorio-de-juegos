@@ -6,6 +6,7 @@ import { deleteProject, duplicateProjectInDb, listProjects, saveProject } from '
 import { GuideView } from './guideView';
 import {
   showConfirmModal,
+  showExportModal,
   showGuideModal,
   showProjectSettingsModal,
   showSamplesModal,
@@ -142,6 +143,14 @@ export class HomeScreen {
       openBtn.textContent = 'Abrir';
       openBtn.addEventListener('click', () => this.callbacks.onOpenProject(proj));
 
+      const expBtn = document.createElement('button');
+      expBtn.type = 'button';
+      expBtn.className = 'btn';
+      expBtn.textContent = '📤';
+      expBtn.title = 'Exportar juego (.html)';
+      expBtn.setAttribute('aria-label', 'Exportar juego (.html)');
+      expBtn.addEventListener('click', () => showExportModal(proj));
+
       const dupBtn = document.createElement('button');
       dupBtn.type = 'button';
       dupBtn.className = 'btn';
@@ -184,7 +193,7 @@ export class HomeScreen {
         await this.refresh();
       });
 
-      cardBtns.append(openBtn, dupBtn, renBtn, delBtn);
+      cardBtns.append(openBtn, expBtn, dupBtn, renBtn, delBtn);
       card.append(thumb, info, cardBtns);
       this.gridEl.appendChild(card);
     }

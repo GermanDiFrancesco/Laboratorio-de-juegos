@@ -7,6 +7,7 @@ import type { ScriptErrorInfo } from '../runtime/errors';
 import { DebouncedSaver } from '../storage/db';
 import {
   showConfirmModal,
+  showExportModal,
   showNewFunctionModal,
   showNewObjectModal,
   showProjectSettingsModal,
@@ -108,6 +109,14 @@ export class EditorShell {
 
     const rightNav = document.createElement('div');
     rightNav.className = 'topbar-right';
+    const exportBtn = document.createElement('button');
+    exportBtn.type = 'button';
+    exportBtn.className = 'icon-ghost-btn';
+    exportBtn.textContent = '📤';
+    exportBtn.title = 'Exportar juego (.html)';
+    exportBtn.setAttribute('aria-label', 'Exportar juego (.html)');
+    exportBtn.addEventListener('click', () => void this.exportProject());
+
     const settingsBtn = document.createElement('button');
     settingsBtn.type = 'button';
     settingsBtn.className = 'icon-ghost-btn';
@@ -122,7 +131,7 @@ export class EditorShell {
     playBtn.textContent = '▶ Jugar';
     playBtn.addEventListener('click', () => void this.launchPlay());
 
-    rightNav.append(settingsBtn, playBtn);
+    rightNav.append(exportBtn, settingsBtn, playBtn);
     topBar.append(leftNav, tabsNav, rightNav);
 
     // Cuerpo: barra lateral de tipos + contenido de pestaña
@@ -619,6 +628,14 @@ export class EditorShell {
     this.titleEl.textContent = cfg.name;
     this.markDirty();
     this.sceneEditor.setProject(this.project, this.selectedTypeId);
+  }
+
+  private async exportProject(): Promise<void> {
+    if (!this.project) return;
+    this.blocksCtrl.saveNow();
+    await this.saver.flush();
+    this.soundPlayer.stopAll();
+    showExportModal(this.project);
   }
 
   private async launchPlay(): Promise<void> {

@@ -5,10 +5,23 @@ const SAMPLE_RATE = 22050;
 
 export class SoundPlayer {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private muted = false;
   private bufferCache = new Map<string, { key: string; buffer: AudioBuffer }>();
   private activeLoops = new Map<string, AudioBufferSourceNode>();
   private activeOneShots = new Set<AudioBufferSourceNode>();
   private sounds = new Map<string, SoundDef>();
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.masterGain) {
+      this.masterGain.gain.value = muted ? 0 : 1;
+    }
+  }
 
   setSounds(list: SoundDef[]): void {
     this.sounds.clear();
@@ -38,6 +51,11 @@ export class SoundPlayer {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+      if (typeof this.ctx.createGain === 'function') {
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 1;
+        this.masterGain.connect(this.ctx.destination);
+      }
     }
     return this.ctx;
   }
@@ -87,7 +105,7 @@ export class SoundPlayer {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = loop;
-    src.connect(ctx.destination);
+    src.connect(this.masterGain ?? ctx.destination);
 
     if (loop) {
       const prev = this.activeLoops.get(def.id);
