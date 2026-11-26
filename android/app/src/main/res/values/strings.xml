@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Laboratorio de Juegos</string>
+    <string name="title_activity_main">Laboratorio de Juegos</string>
+    <string name="package_name">ar.laboratorio.juegos</string>
+    <string name="custom_url_scheme">ar.laboratorio.juegos</string>
+</resources>
